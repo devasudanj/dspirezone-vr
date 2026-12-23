@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import {
-  Alert,
+  Image,
   ScrollView,
   StyleSheet,
   Text,
@@ -11,10 +11,11 @@ import {
 import Colors from '../theme/colors';
 import Typography from '../theme/typography';
 import type { PS5PricingProps } from '../navigation/types';
-import { usePS5SessionStore, type PS5PackageSelection } from '../store/ps5SessionStore';
+import { usePS5SessionStore, type PS5PackageSelection, type PS5PackageType } from '../store/ps5SessionStore';
 
 type HourOption = 1 | 2 | 3 | 5;
 type GroupOption = 1 | 2 | 3 | 4;
+type RacingDuration = 15 | 30;
 
 interface PricePoint {
   original: number;
@@ -55,6 +56,17 @@ const GTA_SPECIAL_PRICING: Record<HourOption, PricePoint> = {
   5: { original: 899, discounted: 759, save: 140 },
 };
 
+const RACING_PRICING: Record<RacingDuration, PricePoint> = {
+  15: { original: 300, discounted: 250, save: 50 },
+  30: { original: 450, discounted: 400, save: 50 },
+};
+
+const PACKAGE_LABELS: Record<PS5PackageType, string> = {
+  ALL_GAMES: 'All Games Package',
+  GTA_V1: 'GTA V1 - Ultimate Edition',
+  RACING: 'Racing Experience',
+};
+
 function formatRs(value: number): string {
   return `Rs ${value.toLocaleString('en-IN')}`;
 }
@@ -90,6 +102,7 @@ function PriceStrip({
         onPress={onPress}
         activeOpacity={0.85}
         accessibilityRole="button"
+        accessibilityState={{ selected: !!selected }}
       >
         {content}
       </TouchableOpacity>
@@ -129,7 +142,8 @@ export default function PS5PricingScreen(_props: PS5PricingProps) {
 
   const [groupPlayers, setGroupPlayers] = useState<GroupOption>(1);
   const [selectedHour, setSelectedHour] = useState<HourOption>(1);
-  const [selectedPackageType, setSelectedPackageType] = useState<'ALL_GAMES' | 'GTA_V1'>('ALL_GAMES');
+  const [selectedPackageType, setSelectedPackageType] = useState<PS5PackageType>('ALL_GAMES');
+  const [racingDuration, setRacingDuration] = useState<RacingDuration>(15);
 
   const availableHours: HourOption[] = useMemo(() => {
     if (groupPlayers === 1) return SOLO_HOURS;
@@ -152,26 +166,30 @@ export default function PS5PricingScreen(_props: PS5PricingProps) {
           packageLabel: 'All Games Package',
           gameName: 'PS5 All Games Package',
           players: groupPlayers,
-          hours: effectiveHour,
+          durationMinutes: (effectiveHour * 60) as 60 | 120 | 180 | 300,
           originalPrice: selectedAllGamesPricing.original,
           discountedPrice: selectedAllGamesPricing.discounted,
           savings: selectedAllGamesPricing.save,
         }
-      : {
+      : selectedPackageType === 'GTA_V1' ? {
           packageType: 'GTA_V1',
           packageLabel: 'GTA V1 - Ultimate Edition',
           gameName: 'GTA V1 - Ultimate Edition',
           players: 1,
-          hours: effectiveHour,
+          durationMinutes: (effectiveHour * 60) as 60 | 120 | 180 | 300,
           originalPrice: selectedGTAPricing.original,
           discountedPrice: selectedGTAPricing.discounted,
           savings: selectedGTAPricing.save,
+        } : {
+          packageType: 'RACING',
+          packageLabel: 'Racing Experience',
+          gameName: 'Racing Experience',
+          players: 1,
+          durationMinutes: racingDuration,
+          originalPrice: RACING_PRICING[racingDuration].original,
+          discountedPrice: RACING_PRICING[racingDuration].discounted,
+          savings: RACING_PRICING[racingDuration].save,
         };
-
-    if (selected.packageType === 'GTA_V1' && groupPlayers > 1) {
-      Alert.alert('GTA Package', 'GTA flyer pricing is for a single session slot. Group pricing uses the All Games package.');
-      return;
-    }
 
     resetPS5Flow();
     setSelectedPackage(selected);
@@ -183,83 +201,119 @@ export default function PS5PricingScreen(_props: PS5PricingProps) {
       <View style={styles.heroCard}>
         <Text style={styles.heroTitle}>PS5 Gaming Packages</Text>
         <Text style={styles.heroSubtitle}>
-          Select hours and group size to view discounted package pricing.
+          Choose a package, duration and group size to view offer pricing.
         </Text>
       </View>
 
       <View style={styles.sectionCard}>
-        <Text style={styles.sectionTitle}>All Games Package</Text>
-        <Text style={styles.sectionSubtitle}>Play any game on PS5 with offer pricing.</Text>
+        <View style={styles.packageLayout}>
+          <Image source={require('../../assets/ps5-all-games.jpg')} style={styles.packageImage} resizeMode="contain" accessibilityLabel="All Games Package artwork" />
+          <View style={styles.packageDetails}>
+            <Text style={styles.sectionTitle}>All Games Package</Text>
+            <Text style={styles.sectionSubtitle}>Play any game on PS5 with offer pricing.</Text>
 
-        <Text style={styles.controlLabel}>Group Size</Text>
-        <View style={styles.chipRow}>
-          {GROUP_OPTIONS.map((players) => (
-            <SelectorChip
-              key={players}
-              label={`${players}P`}
-              active={groupPlayers === players}
-              onPress={() => {
-                setGroupPlayers(players);
-                if (players > 1 && selectedHour > 2) {
-                  setSelectedHour(1);
-                }
-              }}
+            <Text style={styles.controlLabel}>Group Size</Text>
+            <View style={styles.chipRow}>
+              {GROUP_OPTIONS.map((players) => (
+                <SelectorChip
+                  key={players}
+                  label={`${players}P`}
+                  active={groupPlayers === players}
+                  onPress={() => {
+                    setSelectedPackageType('ALL_GAMES');
+                    setGroupPlayers(players);
+                    if (players > 1 && selectedHour > 2) setSelectedHour(1);
+                  }}
+                />
+              ))}
+            </View>
+
+            <Text style={styles.controlLabel}>Hours</Text>
+            <View style={styles.chipRow}>
+              {availableHours.map((hour) => (
+                <SelectorChip
+                  key={hour}
+                  label={`${hour} Hour${hour > 1 ? 's' : ''}`}
+                  active={effectiveHour === hour}
+                  onPress={() => {
+                    setSelectedPackageType('ALL_GAMES');
+                    setSelectedHour(hour);
+                  }}
+                />
+              ))}
+            </View>
+
+            {groupPlayers > 1 && (
+              <Text style={styles.noteText}>
+                Group package pricing is available for 1-hour and 2-hour slots.
+              </Text>
+            )}
+
+            <PriceStrip
+              label={`${groupPlayers} Player${groupPlayers > 1 ? 's' : ''} - ${effectiveHour} Hour${effectiveHour > 1 ? 's' : ''}`}
+              price={selectedAllGamesPricing}
+              selected={selectedPackageType === 'ALL_GAMES'}
+              onPress={() => setSelectedPackageType('ALL_GAMES')}
             />
-          ))}
+          </View>
         </View>
-
-        <Text style={styles.controlLabel}>Hours</Text>
-        <View style={styles.chipRow}>
-          {availableHours.map((hour) => (
-            <SelectorChip
-              key={hour}
-              label={`${hour} Hour${hour > 1 ? 's' : ''}`}
-              active={effectiveHour === hour}
-              onPress={() => setSelectedHour(hour)}
-            />
-          ))}
-        </View>
-
-        {groupPlayers > 1 && (
-          <Text style={styles.noteText}>
-            Group package pricing is available for 1-hour and 2-hour slots.
-          </Text>
-        )}
-
-        <PriceStrip
-          label={`${groupPlayers} Player${groupPlayers > 1 ? 's' : ''} - ${effectiveHour} Hour${effectiveHour > 1 ? 's' : ''}`}
-          price={selectedAllGamesPricing}
-          selected={selectedPackageType === 'ALL_GAMES'}
-          onPress={() => setSelectedPackageType('ALL_GAMES')}
-        />
       </View>
 
       <View style={[styles.sectionCard, styles.gtaCard]}>
-        <Text style={styles.sectionTitle}>GTA V1 - Ultimate Edition Package</Text>
-        <Text style={styles.sectionSubtitle}>
-          Special GTA pricing with strike price, offer price, and total savings.
-        </Text>
+        <View style={styles.packageLayout}>
+          <Image source={require('../../assets/ps5-gta.jpg')} style={styles.packageImage} resizeMode="contain" accessibilityLabel="GTA package artwork" />
+          <View style={styles.packageDetails}>
+            <Text style={styles.sectionTitle}>GTA V1 - Ultimate Edition Package</Text>
+            <Text style={styles.sectionSubtitle}>
+              Special GTA pricing with strike price, offer price, and total savings.
+            </Text>
 
-        <View style={styles.listRows}>
-          {SOLO_HOURS.map((hour) => (
-            <PriceStrip
-              key={hour}
-              label={`${hour} Hour${hour > 1 ? 's' : ''}`}
-              price={GTA_SPECIAL_PRICING[hour]}
-              selected={selectedPackageType === 'GTA_V1' && effectiveHour === hour}
-              onPress={() => {
-                setSelectedPackageType('GTA_V1');
-                setSelectedHour(hour);
-                setGroupPlayers(1);
-              }}
-            />
-          ))}
+            <View style={styles.listRows}>
+              {SOLO_HOURS.map((hour) => (
+                <PriceStrip
+                  key={hour}
+                  label={`${hour} Hour${hour > 1 ? 's' : ''}`}
+                  price={GTA_SPECIAL_PRICING[hour]}
+                  selected={selectedPackageType === 'GTA_V1' && effectiveHour === hour}
+                  onPress={() => {
+                    setSelectedPackageType('GTA_V1');
+                    setSelectedHour(hour);
+                    setGroupPlayers(1);
+                  }}
+                />
+              ))}
+            </View>
+          </View>
+        </View>
+      </View>
+
+      <View style={[styles.sectionCard, styles.racingCard]}>
+        <View style={styles.packageLayout}>
+          <Image source={require('../../assets/ps5-racing.jpg')} style={styles.packageImage} resizeMode="contain" accessibilityLabel="Racing Experience artwork" />
+          <View style={styles.packageDetails}>
+            <Text style={styles.sectionTitle}>Racing Experience</Text>
+            <Text style={styles.sectionSubtitle}>Choose your racing session duration.</Text>
+            <View style={styles.listRows}>
+              {([15, 30] as RacingDuration[]).map((minutes) => (
+                <PriceStrip
+                  key={minutes}
+                  label={`${minutes} Minutes`}
+                  price={RACING_PRICING[minutes]}
+                  selected={selectedPackageType === 'RACING' && racingDuration === minutes}
+                  onPress={() => {
+                    setSelectedPackageType('RACING');
+                    setRacingDuration(minutes);
+                  }}
+                />
+              ))}
+            </View>
+          </View>
         </View>
       </View>
 
       <View style={styles.footerCard}>
         <Text style={styles.footerText}>
-          Selected: {selectedPackageType === 'ALL_GAMES' ? 'All Games Package' : 'GTA V1 - Ultimate Edition'}
+          Selected: {PACKAGE_LABELS[selectedPackageType]}
         </Text>
         <TouchableOpacity
           style={styles.startButton}
@@ -311,6 +365,30 @@ const styles = StyleSheet.create({
   },
   gtaCard: {
     borderColor: Colors.warning,
+  },
+  racingCard: {
+    borderColor: Colors.accent,
+  },
+  packageLayout: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'flex-start',
+    gap: 16,
+  },
+  packageImage: {
+    flexGrow: 1,
+    flexShrink: 1,
+    flexBasis: 300,
+    width: '100%',
+    aspectRatio: 16 / 9,
+    borderRadius: 10,
+    overflow: 'hidden',
+  },
+  packageDetails: {
+    flexGrow: 1,
+    flexShrink: 1,
+    flexBasis: 280,
+    gap: 10,
   },
   sectionTitle: {
     fontSize: Typography.lg,

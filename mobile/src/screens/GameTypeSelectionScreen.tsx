@@ -2,11 +2,13 @@
  * src/screens/GameTypeSelectionScreen.tsx
  * ----------------------------------------
  * First screen users see in the Games tab.
- * Presents two platform choices: Nex Playground Games or VR Games.
+ * Presents Action Playground, VR Games, and PS5 package choices.
  * Routes to the appropriate game library based on selection.
  */
 import React from 'react';
 import {
+  Image,
+  type ImageSourcePropType,
   ScrollView,
   StyleSheet,
   Text,
@@ -25,10 +27,9 @@ interface PlatformOption {
   id: 'VR' | 'NEX_PLAYGROUND' | 'PS5';
   title: string;
   subtitle: string;
-  icon: keyof typeof Ionicons.glyphMap;
+  image: ImageSourcePropType;
   accentColor: string;
   destination: 'GameLibrary' | 'NexPlaygroundLibrary' | 'PS5Pricing';
-  discountText: string;
 }
 
 const PLATFORMS: PlatformOption[] = [
@@ -36,28 +37,25 @@ const PLATFORMS: PlatformOption[] = [
     id: 'NEX_PLAYGROUND',
     title: 'Action Playground',
     subtitle: 'Full-body motion gaming\nNo headset required',
-    icon: 'body-outline',
+    image: require('../../assets/experience-action-playground.jpg'),
     accentColor: Colors.accent,
     destination: 'NexPlaygroundLibrary',
-    discountText: 'Special Offer',
   },
   {
     id: 'VR',
     title: 'VR Games',
     subtitle: 'Immersive virtual reality\nHeadset experiences',
-    icon: 'glasses-outline',
+    image: require('../../assets/experience-vr-games.jpg'),
     accentColor: Colors.primary,
     destination: 'GameLibrary',
-    discountText: 'Special Offer',
   },
   {
     id: 'PS5',
     title: 'PS5 Packages',
-    subtitle: 'Hourly and group pricing\nwith special GTA offers',
-    icon: 'game-controller-outline',
+    subtitle: 'Gaming, GTA and racing\nHourly and group packages',
+    image: require('../../assets/ps5-all-games.jpg'),
     accentColor: Colors.warning,
     destination: 'PS5Pricing',
-    discountText: 'Special Offer',
   },
 ];
 
@@ -65,7 +63,7 @@ export default function GameTypeSelectionScreen({
   navigation,
 }: GameTypeSelectionProps) {
   const { width } = useWindowDimensions();
-  const isPhone = width < 900;
+  const isPhone = width < 720;
 
   const handleSelect = (option: PlatformOption) => {
     trackGameTypeSelected(option.id);
@@ -102,13 +100,13 @@ export default function GameTypeSelectionScreen({
             accessibilityLabel={`${option.title}: ${option.subtitle.replace('\n', ', ')}`}
             accessibilityHint={`Double tap to browse ${option.title}`}
           >
-            <View
-              style={[styles.iconCircle, { backgroundColor: option.accentColor + '22' }]}
-            >
-              <Ionicons
-                name={option.icon}
-                size={52}
-                color={option.accentColor}
+            <View style={styles.artworkFrame}>
+              <Image
+                source={option.image}
+                style={styles.artwork}
+                resizeMode="contain"
+                accessible={false}
+                testID={`experience-image-${option.id}`}
               />
             </View>
             <View style={styles.titleRow}>
@@ -149,8 +147,8 @@ const styles = StyleSheet.create({
   },
   scrollContent: {
     alignItems: 'center',
-    paddingHorizontal: 32,
-    paddingVertical: 24,
+    paddingHorizontal: 16,
+    paddingVertical: 20,
   },
   heading: {
     fontSize: Typography['2xl'],
@@ -164,7 +162,7 @@ const styles = StyleSheet.create({
     fontWeight: Typography.regular,
     color: Colors.textSecondary,
     textAlign: 'center',
-    marginBottom: 40,
+    marginBottom: 20,
   },
   optionsRow: {
     flexDirection: 'row',
@@ -183,17 +181,16 @@ const styles = StyleSheet.create({
     borderRadius: 20,
     borderWidth: 2,
     alignItems: 'center',
-    paddingVertical: 40,
-    paddingHorizontal: 24,
-    gap: 16,
+    padding: 12,
+    gap: 10,
   },
   cardPhone: {
     width: '100%',
     maxWidth: 420,
   },
   cardTablet: {
-    width: '31%',
-    minWidth: 220,
+    flex: 1,
+    minWidth: 0,
   },
   titleRow: {
     flexDirection: 'row',
@@ -252,13 +249,16 @@ const styles = StyleSheet.create({
     textTransform: 'uppercase',
     letterSpacing: 0.5,
   },
-  iconCircle: {
-    width: 100,
-    height: 100,
-    borderRadius: 50,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: 4,
+  artworkFrame: {
+    width: '100%',
+    aspectRatio: 1,
+    borderRadius: 12,
+    overflow: 'hidden',
+    backgroundColor: Colors.background,
+  },
+  artwork: {
+    width: '100%',
+    height: '100%',
   },
   cardTitle: {
     fontSize: Typography.xl,
@@ -280,7 +280,7 @@ const styles = StyleSheet.create({
     borderRadius: 10,
     paddingVertical: 12,
     paddingHorizontal: 20,
-    marginTop: 8,
+    marginTop: 'auto',
   },
   ctaText: {
     fontSize: Typography.base,

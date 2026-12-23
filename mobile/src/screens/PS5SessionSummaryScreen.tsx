@@ -20,6 +20,7 @@ import {
 } from '../store/ps5SessionStore';
 import { buildSessionContactPayload } from '../utils/sessionContact';
 import { printSessionSlip, shareSessionSlip } from '../utils/print';
+import { formatPS5Duration } from '../utils/ps5Duration';
 
 const CONTACT_SAVE_URL = 'https://dspirezone-app-dev.azurewebsites.net/api/vr/session-contacts';
 
@@ -77,7 +78,7 @@ function buildPs5SlipHtml(session: PS5ConfirmedSession): string {
   <div class="row"><div class="label">Package</div><div class="value">${session.selection.packageLabel}</div></div>
   <div class="row"><div class="label">Game Option</div><div class="value">${session.selection.gameName}</div></div>
   <div class="row"><div class="label">Players</div><div class="value">${session.selection.players}</div></div>
-  <div class="row"><div class="label">Duration</div><div class="value">${session.selection.hours} hour${session.selection.hours > 1 ? 's' : ''}</div></div>
+  <div class="row"><div class="label">Duration</div><div class="value">${formatPS5Duration(session.selection.durationMinutes)}</div></div>
   <div class="row"><div class="label">Strike Price</div><div class="value strike">${formatRs(session.selection.originalPrice)}</div></div>
   <div class="row"><div class="label">Offer Price</div><div class="value total">${formatRs(session.selection.discountedPrice)}</div></div>
   <div class="row"><div class="label">Savings</div><div class="value save">${formatRs(session.selection.savings)}</div></div>
@@ -125,7 +126,7 @@ export default function PS5SessionSummaryScreen({ navigation }: PS5SessionSummar
           sessionStartedAt: new Date(session.createdAt),
           vrSessionId: session.sessionCode,
           originalGamePrice: session.selection.originalPrice,
-          selectedSessionTime: session.selection.hours * 60,
+          selectedSessionTime: session.selection.durationMinutes,
           discountCode: `${session.selection.packageType}-FLYER`,
           discountPct: Math.round((session.selection.savings / session.selection.originalPrice) * 100),
           finalPriceInclGst: session.selection.discountedPrice,
@@ -201,7 +202,7 @@ export default function PS5SessionSummaryScreen({ navigation }: PS5SessionSummar
           <Text style={styles.row}><Text style={styles.label}>Package:</Text> {session.selection.packageLabel}</Text>
           <Text style={styles.row}><Text style={styles.label}>Game Option:</Text> {session.selection.gameName}</Text>
           <Text style={styles.row}><Text style={styles.label}>Players:</Text> {session.selection.players}</Text>
-          <Text style={styles.row}><Text style={styles.label}>Duration:</Text> {session.selection.hours} hour{session.selection.hours > 1 ? 's' : ''}</Text>
+          <Text style={styles.row}><Text style={styles.label}>Duration:</Text> {formatPS5Duration(session.selection.durationMinutes)}</Text>
           <Text style={styles.row}><Text style={styles.label}>Strike Price:</Text> <Text style={styles.strike}>{formatRs(session.selection.originalPrice)}</Text></Text>
           <Text style={styles.row}><Text style={styles.label}>Offer Price:</Text> <Text style={styles.offer}>{formatRs(session.selection.discountedPrice)}</Text></Text>
           <Text style={styles.row}><Text style={styles.label}>Savings:</Text> <Text style={styles.save}>{formatRs(session.selection.savings)}</Text></Text>

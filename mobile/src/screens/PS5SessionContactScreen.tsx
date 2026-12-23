@@ -16,6 +16,7 @@ import Colors from '../theme/colors';
 import Typography from '../theme/typography';
 import type { PS5SessionContactProps } from '../navigation/types';
 import { usePS5SessionStore } from '../store/ps5SessionStore';
+import { formatPS5Duration } from '../utils/ps5Duration';
 
 export default function PS5SessionContactScreen({ navigation }: PS5SessionContactProps) {
   const selectedPackage = usePS5SessionStore((s) => s.selectedPackage);
@@ -92,7 +93,7 @@ export default function PS5SessionContactScreen({ navigation }: PS5SessionContac
             <Text style={styles.summaryTitle}>Selected Package</Text>
             <Text style={styles.summaryText}>{selectedPackage.packageLabel}</Text>
             <Text style={styles.summaryMeta}>
-              {selectedPackage.players} player{selectedPackage.players > 1 ? 's' : ''} • {selectedPackage.hours} hour{selectedPackage.hours > 1 ? 's' : ''}
+              {selectedPackage.players} player{selectedPackage.players > 1 ? 's' : ''} • {formatPS5Duration(selectedPackage.durationMinutes)}
             </Text>
             <Text style={styles.summaryMeta}>Offer Price: Rs {selectedPackage.discountedPrice}</Text>
           </View>
