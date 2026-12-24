@@ -1,13 +1,13 @@
 import { create } from 'zustand';
 
-export type PS5PackageType = 'ALL_GAMES' | 'GTA_V1' | 'RACING';
+export type PS5PackageType = 'ALL_GAMES' | 'ALL_GAMES_EXTENSION' | 'GTA_V1' | 'RACING';
 
 export interface PS5PackageSelection {
   packageType: PS5PackageType;
   packageLabel: string;
   gameName: string;
   players: 1 | 2 | 3 | 4;
-  durationMinutes: 15 | 30 | 60 | 120 | 180 | 300;
+  durationMinutes: number;
   originalPrice: number;
   discountedPrice: number;
   savings: number;

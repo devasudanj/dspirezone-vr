@@ -15,7 +15,7 @@ import { usePS5SessionStore, type PS5PackageSelection, type PS5PackageType } fro
 
 type HourOption = 1 | 2 | 3 | 5;
 type GroupOption = 1 | 2 | 3 | 4;
-type RacingDuration = 15 | 30;
+type RacingDuration = 30 | 60;
 
 interface PricePoint {
   original: number;
@@ -26,6 +26,8 @@ interface PricePoint {
 const SOLO_HOURS: HourOption[] = [1, 2, 3, 5];
 const GROUP_HOURS: Array<1 | 2> = [1, 2];
 const GROUP_OPTIONS: GroupOption[] = [1, 2, 3, 4];
+const EXTENSION_MINUTES = 30;
+const EXTENSION_PRICE = 75;
 
 const ALL_GAMES_SOLO_PRICING: Record<HourOption, PricePoint> = {
   1: { original: 219, discounted: 169, save: 50 },
@@ -57,12 +59,13 @@ const GTA_SPECIAL_PRICING: Record<HourOption, PricePoint> = {
 };
 
 const RACING_PRICING: Record<RacingDuration, PricePoint> = {
-  15: { original: 300, discounted: 250, save: 50 },
-  30: { original: 450, discounted: 400, save: 50 },
+  30: { original: 200, discounted: 150, save: 50 },
+  60: { original: 350, discounted: 250, save: 100 },
 };
 
 const PACKAGE_LABELS: Record<PS5PackageType, string> = {
   ALL_GAMES: 'All Games Package',
+  ALL_GAMES_EXTENSION: 'All Games Extra Time',
   GTA_V1: 'GTA V1 - Ultimate Edition',
   RACING: 'Racing Experience',
 };
@@ -143,7 +146,8 @@ export default function PS5PricingScreen(_props: PS5PricingProps) {
   const [groupPlayers, setGroupPlayers] = useState<GroupOption>(1);
   const [selectedHour, setSelectedHour] = useState<HourOption>(1);
   const [selectedPackageType, setSelectedPackageType] = useState<PS5PackageType>('ALL_GAMES');
-  const [racingDuration, setRacingDuration] = useState<RacingDuration>(15);
+  const [racingDuration, setRacingDuration] = useState<RacingDuration>(30);
+  const [extensionCount, setExtensionCount] = useState(1);
 
   const availableHours: HourOption[] = useMemo(() => {
     if (groupPlayers === 1) return SOLO_HOURS;
@@ -166,17 +170,26 @@ export default function PS5PricingScreen(_props: PS5PricingProps) {
           packageLabel: 'All Games Package',
           gameName: 'PS5 All Games Package',
           players: groupPlayers,
-          durationMinutes: (effectiveHour * 60) as 60 | 120 | 180 | 300,
+          durationMinutes: effectiveHour * 60,
           originalPrice: selectedAllGamesPricing.original,
           discountedPrice: selectedAllGamesPricing.discounted,
           savings: selectedAllGamesPricing.save,
         }
-      : selectedPackageType === 'GTA_V1' ? {
+      : selectedPackageType === 'ALL_GAMES_EXTENSION' ? {
+          packageType: 'ALL_GAMES_EXTENSION',
+          packageLabel: 'All Games Extra Time',
+          gameName: 'PS5 All Games Extra Time',
+          players: groupPlayers,
+          durationMinutes: extensionCount * EXTENSION_MINUTES,
+          originalPrice: extensionCount * EXTENSION_PRICE,
+          discountedPrice: extensionCount * EXTENSION_PRICE,
+          savings: 0,
+        } : selectedPackageType === 'GTA_V1' ? {
           packageType: 'GTA_V1',
           packageLabel: 'GTA V1 - Ultimate Edition',
           gameName: 'GTA V1 - Ultimate Edition',
           players: 1,
-          durationMinutes: (effectiveHour * 60) as 60 | 120 | 180 | 300,
+          durationMinutes: effectiveHour * 60,
           originalPrice: selectedGTAPricing.original,
           discountedPrice: selectedGTAPricing.discounted,
           savings: selectedGTAPricing.save,
@@ -259,6 +272,42 @@ export default function PS5PricingScreen(_props: PS5PricingProps) {
         </View>
       </View>
 
+      <View style={[styles.sectionCard, styles.extensionCard]}>
+        <Text style={styles.sectionTitle}>All Games Extra Time</Text>
+        <Text style={styles.sectionSubtitle}>
+          For an existing All Games session. Add 30 minutes at Rs 75 per increment.
+        </Text>
+        <Text style={styles.controlLabel}>Players: {groupPlayers} (change group size in All Games Package)</Text>
+        <View style={styles.chipRow}>
+          <TouchableOpacity
+            style={[styles.chip, extensionCount === 1 && styles.disabledChip]}
+            onPress={() => setExtensionCount((count) => Math.max(1, count - 1))}
+            disabled={extensionCount === 1}
+            accessibilityRole="button"
+            accessibilityLabel="Remove 30 minutes"
+          >
+            <Text style={styles.chipText}>− 30 min</Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            style={styles.chip}
+            onPress={() => setExtensionCount((count) => count + 1)}
+            accessibilityRole="button"
+            accessibilityLabel="Add 30 minutes"
+          >
+            <Text style={styles.chipText}>+ 30 min</Text>
+          </TouchableOpacity>
+        </View>
+        <TouchableOpacity
+          style={[styles.priceStrip, selectedPackageType === 'ALL_GAMES_EXTENSION' && styles.priceStripSelected]}
+          onPress={() => setSelectedPackageType('ALL_GAMES_EXTENSION')}
+          accessibilityRole="button"
+          accessibilityState={{ selected: selectedPackageType === 'ALL_GAMES_EXTENSION' }}
+        >
+          <Text style={styles.priceLabel}>Select extra time: {extensionCount * EXTENSION_MINUTES} minutes</Text>
+          <Text style={styles.newPrice}>{formatRs(extensionCount * EXTENSION_PRICE)}</Text>
+        </TouchableOpacity>
+      </View>
+
       <View style={[styles.sectionCard, styles.gtaCard]}>
         <View style={styles.packageLayout}>
           <Image source={require('../../assets/ps5-gta.jpg')} style={styles.packageImage} resizeMode="contain" accessibilityLabel="GTA package artwork" />
@@ -293,11 +342,12 @@ export default function PS5PricingScreen(_props: PS5PricingProps) {
           <View style={styles.packageDetails}>
             <Text style={styles.sectionTitle}>Racing Experience</Text>
             <Text style={styles.sectionSubtitle}>Choose your racing session duration.</Text>
+            <Text style={styles.noteText}>Minimum age: 15 years.</Text>
             <View style={styles.listRows}>
-              {([15, 30] as RacingDuration[]).map((minutes) => (
+              {([30, 60] as RacingDuration[]).map((minutes) => (
                 <PriceStrip
                   key={minutes}
-                  label={`${minutes} Minutes`}
+                  label={minutes === 60 ? '1 Hour (60 Minutes)' : '30 Minutes'}
                   price={RACING_PRICING[minutes]}
                   selected={selectedPackageType === 'RACING' && racingDuration === minutes}
                   onPress={() => {
@@ -366,6 +416,9 @@ const styles = StyleSheet.create({
   gtaCard: {
     borderColor: Colors.warning,
   },
+  extensionCard: {
+    borderColor: Colors.primary,
+  },
   racingCard: {
     borderColor: Colors.accent,
   },
@@ -422,6 +475,9 @@ const styles = StyleSheet.create({
   chipActive: {
     backgroundColor: Colors.primary,
     borderColor: Colors.primary,
+  },
+  disabledChip: {
+    opacity: 0.5,
   },
   chipText: {
     color: Colors.textSecondary,
