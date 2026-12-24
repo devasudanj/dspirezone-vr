@@ -33,9 +33,7 @@ import {
   addGst,
   getBase15MinutePrice,
   getBasePriceForDuration,
-  getDiscountedPriceForDuration,
-  getFinalPriceWithGst,
-  INTRO_OFFER_DISCOUNT_PERCENT,
+  GST_PERCENT,
 } from '../utils/pricing';
 import { SESSION_DURATIONS, type SessionDuration, type Installation } from '../types';
 import type { TimeSelectionProps } from '../navigation/types';
@@ -103,7 +101,7 @@ export default function TimeSelectionScreen({ route, navigation }: TimeSelection
 
     Alert.alert(
       'Confirm Session',
-      `Game: ${selectedGame?.name}\nHeadsets: ${headsetList || 'N/A'}\nDuration: ${selectedDuration} minutes\nActual Price: ${formatRs(basePrice)} per person\nPromo Code: ${discountCode}\nDiscount: ${discountPercent}% OFF\nGST (18%): ${formatRs(gstAmount)}\nFinal Price incl GST: ${formatRs(finalPriceInclGst)} per person\nSession Info Created: ${createdDate} ${createdTime} IST`,
+      `Game: ${selectedGame?.name}\nHeadsets: ${headsetList || 'N/A'}\nDuration: ${selectedDuration} minutes\nActual Price: ${formatRs(basePrice)} per person\nPromo Code: ${discountCode}\nDiscount: ${discountPercent}% OFF\nPrice after promo: ${formatRs(discountedBeforeGst)} per person\nGST (${GST_PERCENT}%): ${formatRs(gstAmount)}\nFinal Price incl GST: ${formatRs(finalPriceInclGst)} per person\nSession Info Created: ${createdDate} ${createdTime} IST`,
       [
         { text: 'Cancel', style: 'cancel' },
         {
@@ -212,6 +210,7 @@ export default function TimeSelectionScreen({ route, navigation }: TimeSelection
                 onPress={() => chooseDuration(d)}
                 discountPercent={discountPercent}
                 discountCode={discountCode}
+                showGstBreakdown
               />
             ))}
           </View>

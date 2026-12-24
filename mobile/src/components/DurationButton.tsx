@@ -13,6 +13,8 @@ import {
   formatRs,
   getBasePriceForDuration,
   applyDiscountToAmount,
+  addGst,
+  GST_PERCENT,
   INTRO_OFFER_DISCOUNT_PERCENT,
 } from '../utils/pricing';
 
@@ -23,6 +25,7 @@ interface Props {
   price15Minutes?: number;
   discountPercent?: number;
   discountCode?: string;
+  showGstBreakdown?: boolean;
 }
 
 const DURATION_META: Record<SessionDuration, { label: string; sublabel: string; multiplier: number; color: string }> = {
@@ -37,15 +40,16 @@ export default function DurationButton({
   price15Minutes = 250,
   discountPercent = 0,
   discountCode,
+  showGstBreakdown = false,
 }: Props) {
   const meta = DURATION_META[minutes];
   const basePrice = getBasePriceForDuration(price15Minutes, minutes);
-  const finalDiscountedPrice = discountPercent > 0
-    ? applyDiscountToAmount(basePrice, discountPercent)
-    : applyDiscountToAmount(basePrice, INTRO_OFFER_DISCOUNT_PERCENT);
-  const displayedDiscountLabel = discountPercent > 0
-    ? `${discountPercent}% OFF`
-    : `${INTRO_OFFER_DISCOUNT_PERCENT}% OFF`;
+  const appliedDiscount = showGstBreakdown || discountPercent > 0
+    ? discountPercent
+    : INTRO_OFFER_DISCOUNT_PERCENT;
+  const finalDiscountedPrice = applyDiscountToAmount(basePrice, appliedDiscount);
+  const totalWithGst = addGst(finalDiscountedPrice);
+  const displayedDiscountLabel = `${appliedDiscount}% OFF`;
   const displayCode = discountCode || 'DZVR-INTRO';
 
   return (
@@ -70,15 +74,27 @@ export default function DurationButton({
           <Text style={[styles.sublabel, selected && styles.sublabelSelected]}>
             {meta.sublabel}
           </Text>
-          <Text style={[styles.originalPrice, selected && styles.originalPriceSelected]}>
-            {formatRs(basePrice)} per person
-          </Text>
+          {(!showGstBreakdown || appliedDiscount > 0) && (
+            <Text style={[styles.originalPrice, selected && styles.originalPriceSelected]}>
+              {formatRs(basePrice)} per person
+            </Text>
+          )}
           <Text style={[styles.price, selected && styles.priceSelected]}>
-            {formatRs(finalDiscountedPrice)} per person
+            {showGstBreakdown ? 'After promo: ' : ''}{formatRs(finalDiscountedPrice)} per person
           </Text>
           <Text style={[styles.offerTag, selected && styles.offerTagSelected]}>
             {displayCode} • {displayedDiscountLabel}
           </Text>
+          {showGstBreakdown && (
+            <>
+              <Text style={[styles.taxLine, selected && styles.priceSelected]}>
+                GST ({GST_PERCENT}%): {formatRs(totalWithGst - finalDiscountedPrice)}
+              </Text>
+              <Text style={[styles.totalLine, selected && styles.priceSelected]}>
+                Total incl. GST: {formatRs(totalWithGst)}
+              </Text>
+            </>
+          )}
         </View>
         {selected && <View style={styles.selectedDot} />}
       </View>
@@ -156,6 +172,18 @@ const styles = StyleSheet.create({
   },
   offerTagSelected: {
     color: Colors.background,
+  },
+  taxLine: {
+    color: Colors.textSecondary,
+    fontSize: Typography.xs,
+    marginTop: 4,
+    textAlign: 'center',
+  },
+  totalLine: {
+    color: Colors.textPrimary,
+    fontSize: Typography.xs,
+    fontWeight: Typography.bold,
+    textAlign: 'center',
   },
   selectedDot: {
     position: 'absolute',
