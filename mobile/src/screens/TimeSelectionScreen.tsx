@@ -9,6 +9,7 @@ import React, { useEffect, useState } from 'react';
 import {
   Alert,
   ActivityIndicator,
+  Modal,
   ScrollView,
   StyleSheet,
   Text,
@@ -44,6 +45,45 @@ function statusColor(status: Installation['installation_status']) {
   return Colors.danger;
 }
 
+interface SessionConfirmation {
+  gameName: string;
+  headsetList: string;
+  duration: SessionDuration;
+  price15Minutes: number;
+  basePrice: number;
+  discountCode: string;
+  discountPercent: number;
+  discountedBeforeGst: number;
+  gstAmount: number;
+  finalPriceInclGst: number;
+  createdDate: string;
+  createdTime: string;
+}
+
+function ConfirmationRow({
+  label,
+  value,
+  emphasizeValue = false,
+  testID,
+}: {
+  label: string;
+  value: string;
+  emphasizeValue?: boolean;
+  testID?: string;
+}) {
+  return (
+    <Text style={styles.confirmationRow}>
+      <Text style={styles.confirmationLabel}>{label}: </Text>
+      <Text
+        testID={testID}
+        style={emphasizeValue ? styles.confirmationValue : styles.confirmationRegularValue}
+      >
+        {value}
+      </Text>
+    </Text>
+  );
+}
+
 export default function TimeSelectionScreen({ route, navigation }: TimeSelectionProps) {
   const { gameId } = route.params;
   const selectedGame = useSessionStore((s) => s.selectedGame);
@@ -56,6 +96,7 @@ export default function TimeSelectionScreen({ route, navigation }: TimeSelection
   const [installations, setInstallations] = useState<Installation[]>([]);
   const [selectedDuration, _setDuration] = useState<SessionDuration | null>(null);
   const [loading, setLoading] = useState(false);
+  const [pendingConfirmation, setPendingConfirmation] = useState<SessionConfirmation | null>(null);
 
   const price15Minutes = getBase15MinutePrice(selectedGame);
 
@@ -72,7 +113,7 @@ export default function TimeSelectionScreen({ route, navigation }: TimeSelection
     setSelectedDuration(d);
   };
 
-  const confirmSession = async () => {
+  const confirmSession = () => {
     if (!selectedDuration) return;
 
     const headsetList = installations
@@ -97,66 +138,72 @@ export default function TimeSelectionScreen({ route, navigation }: TimeSelection
       timeZone: 'Asia/Kolkata',
     });
 
-    const modeLabel = 'Solo';
+    setPendingConfirmation({
+      gameName: selectedGame?.name ?? 'VR Game',
+      headsetList: headsetList || 'N/A',
+      duration: selectedDuration,
+      price15Minutes,
+      basePrice,
+      discountCode,
+      discountPercent,
+      discountedBeforeGst,
+      gstAmount,
+      finalPriceInclGst,
+      createdDate,
+      createdTime,
+    });
+  };
 
-    Alert.alert(
-      'Confirm Session',
-      `Game: ${selectedGame?.name}\nHeadsets: ${headsetList || 'N/A'}\nDuration: ${selectedDuration} minutes\nActual Price: ${formatRs(basePrice)} per person\nPromo Code: ${discountCode}\nDiscount: ${discountPercent}% OFF\nPrice after promo: ${formatRs(discountedBeforeGst)} per person\nGST (${GST_PERCENT}%): ${formatRs(gstAmount)}\nFinal Price incl GST: ${formatRs(finalPriceInclGst)} per person\nSession Info Created: ${createdDate} ${createdTime} IST`,
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Confirm & Print',
-          style: 'default',
-          onPress: async () => {
-            setLoading(true);
-            try {
-              const session = await createSession({
-                game_id: gameId,
-                duration_minutes: selectedDuration,
-              });
+  const confirmPendingSession = async () => {
+    if (!pendingConfirmation) return;
 
-              if (playerContact) {
-                const contactPayload = buildSessionContactPayload({
-                  name: playerContact.name,
-                  phone: playerContact.phone,
-                  selectedGameName: selectedGame?.name ?? 'VR Game',
-                  selectedGameId: gameId,
-                  stationName: headsetList || 'TV1',
-                  source: 'vr-app',
-                  originalGamePrice: price15Minutes,
-                  selectedSessionTime: selectedDuration,
-                  discountCode,
-                  discountPct: discountPercent,
-                  finalPriceInclGst,
-                });
+    const confirmation = pendingConfirmation;
+    setPendingConfirmation(null);
+    setLoading(true);
+    try {
+      const session = await createSession({
+        game_id: gameId,
+        duration_minutes: confirmation.duration,
+      });
 
-                await axios.post('https://dspirezone-app-dev.azurewebsites.net/api/vr/session-contacts', contactPayload, {
-                  headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-                  timeout: 8000,
-                });
-              }
+      if (playerContact) {
+        const contactPayload = buildSessionContactPayload({
+          name: playerContact.name,
+          phone: playerContact.phone,
+          selectedGameName: confirmation.gameName,
+          selectedGameId: gameId,
+          stationName: confirmation.headsetList || 'TV1',
+          source: 'vr-app',
+          originalGamePrice: confirmation.price15Minutes,
+          selectedSessionTime: confirmation.duration,
+          discountCode: confirmation.discountCode,
+          discountPct: confirmation.discountPercent,
+          finalPriceInclGst: confirmation.finalPriceInclGst,
+        });
 
-              const confirmedSessionPayload = {
-                ...session,
-                pricing_category: selectedGame?.pricing_category ?? null,
-                price_15_minutes: price15Minutes,
-                total_price: finalPriceInclGst,
-                discount_percent: discountPercent,
-                discount_code: discountCode,
-              };
-              const html = buildSessionSlipHtml(confirmedSessionPayload, playerContact ?? undefined);
-              await printSessionSlip(html);
-              setConfirmedSession(confirmedSessionPayload);
-              navigation.navigate('SessionSummary', { sessionId: session.id });
-            } catch (e: any) {
-              Alert.alert('Error', e.message ?? 'Could not create session. Please try again.');
-            } finally {
-              setLoading(false);
-            }
-          },
-        },
-      ],
-    );
+        await axios.post('https://dspirezone-app-dev.azurewebsites.net/api/vr/session-contacts', contactPayload, {
+          headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+          timeout: 8000,
+        });
+      }
+
+      const confirmedSessionPayload = {
+        ...session,
+        pricing_category: selectedGame?.pricing_category ?? null,
+        price_15_minutes: confirmation.price15Minutes,
+        total_price: confirmation.finalPriceInclGst,
+        discount_percent: confirmation.discountPercent,
+        discount_code: confirmation.discountCode,
+      };
+      const html = buildSessionSlipHtml(confirmedSessionPayload, playerContact ?? undefined);
+      await printSessionSlip(html);
+      setConfirmedSession(confirmedSessionPayload);
+      navigation.navigate('SessionSummary', { sessionId: session.id });
+    } catch (e: any) {
+      Alert.alert('Error', e.message ?? 'Could not create session. Please try again.');
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
@@ -251,6 +298,74 @@ export default function TimeSelectionScreen({ route, navigation }: TimeSelection
           </TouchableOpacity>
         )}
       </View>
+
+      <Modal
+        visible={pendingConfirmation !== null}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setPendingConfirmation(null)}
+      >
+        <View style={styles.confirmationBackdrop}>
+          <View style={styles.confirmationCard}>
+            <Text style={styles.confirmationTitle}>Confirm Session</Text>
+            {pendingConfirmation && (
+              <ScrollView
+                style={styles.confirmationDetails}
+                contentContainerStyle={styles.confirmationDetailsContent}
+                showsVerticalScrollIndicator
+              >
+                <ConfirmationRow label="Game" value={pendingConfirmation.gameName} />
+                <ConfirmationRow label="Headsets" value={pendingConfirmation.headsetList || 'N/A'} />
+                <ConfirmationRow label="Duration" value={`${pendingConfirmation.duration} minutes`} />
+                <ConfirmationRow
+                  label="Actual Price"
+                  value={`${formatRs(pendingConfirmation.basePrice)} per person`}
+                  emphasizeValue
+                />
+                <ConfirmationRow label="Promo Code" value={pendingConfirmation.discountCode} />
+                <ConfirmationRow label="Discount" value={`${pendingConfirmation.discountPercent}% OFF`} />
+                <ConfirmationRow
+                  label="Price after promo"
+                  value={`${formatRs(pendingConfirmation.discountedBeforeGst)} per person`}
+                  emphasizeValue
+                  testID="confirmation-price-value"
+                />
+                <ConfirmationRow
+                  label={`GST (${GST_PERCENT}%)`}
+                  value={formatRs(pendingConfirmation.gstAmount)}
+                  emphasizeValue
+                  testID="confirmation-gst-value"
+                />
+                <ConfirmationRow
+                  label="Final Price incl GST"
+                  value={`${formatRs(pendingConfirmation.finalPriceInclGst)} per person`}
+                  emphasizeValue
+                />
+                <ConfirmationRow
+                  label="Session Info Created"
+                  value={`${pendingConfirmation.createdDate} ${pendingConfirmation.createdTime} IST`}
+                />
+              </ScrollView>
+            )}
+            <View style={styles.confirmationActions}>
+              <TouchableOpacity
+                style={styles.confirmationCancelButton}
+                onPress={() => setPendingConfirmation(null)}
+                accessibilityRole="button"
+              >
+                <Text style={styles.confirmationCancelText}>Cancel</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={styles.confirmationConfirmButton}
+                onPress={confirmPendingSession}
+                accessibilityRole="button"
+              >
+                <Text style={styles.confirmationConfirmText}>Confirm &amp; Print</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      </Modal>
     </View>
   );
 }
@@ -443,6 +558,76 @@ const styles = StyleSheet.create({
   confirmText: {
     color: Colors.textOnPrimary,
     fontSize: Typography.lg,
+    fontWeight: Typography.bold,
+  },
+  confirmationBackdrop: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 20,
+    backgroundColor: 'rgba(0, 0, 0, 0.72)',
+  },
+  confirmationCard: {
+    width: '100%',
+    maxWidth: 480,
+    maxHeight: '90%',
+    backgroundColor: Colors.surface,
+    borderColor: Colors.border,
+    borderWidth: 1,
+    borderRadius: 18,
+    padding: 20,
+    gap: 16,
+  },
+  confirmationTitle: {
+    color: Colors.textPrimary,
+    fontSize: Typography.xl,
+    fontWeight: Typography.bold,
+  },
+  confirmationDetails: {
+    flexShrink: 1,
+  },
+  confirmationDetailsContent: {
+    gap: 10,
+  },
+  confirmationRow: {
+    color: Colors.textPrimary,
+    fontSize: Typography.sm,
+    lineHeight: 22,
+  },
+  confirmationLabel: {
+    color: Colors.textSecondary,
+  },
+  confirmationRegularValue: {
+    color: Colors.textPrimary,
+  },
+  confirmationValue: {
+    color: Colors.textPrimary,
+    fontWeight: Typography.bold,
+  },
+  confirmationActions: {
+    flexDirection: 'row',
+    justifyContent: 'flex-end',
+    gap: 10,
+  },
+  confirmationCancelButton: {
+    borderWidth: 1,
+    borderColor: Colors.border,
+    borderRadius: 10,
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+  },
+  confirmationCancelText: {
+    color: Colors.textSecondary,
+    fontWeight: Typography.semibold,
+  },
+  confirmationConfirmButton: {
+    backgroundColor: Colors.primary,
+    borderRadius: 10,
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+  },
+  confirmationConfirmText: {
+    color: Colors.textOnPrimary,
     fontWeight: Typography.bold,
   },
 });

@@ -53,7 +53,7 @@ const PLATFORMS: PlatformOption[] = [
     id: 'PS5',
     title: 'PS5 Packages',
     subtitle: 'Gaming, GTA and racing\nHourly and group packages',
-    image: require('../../assets/ps5-all-games.jpg'),
+    image: require('../../assets/ps5-experience-banner.jpeg'),
     accentColor: Colors.warning,
     destination: 'PS5Pricing',
   },

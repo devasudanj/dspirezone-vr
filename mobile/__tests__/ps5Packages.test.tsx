@@ -29,10 +29,11 @@ describe('PS5 packages', () => {
   ])('carries the %i-minute racing offer through contact, summary and print', async (minutes, original, discounted, savings, label, duration) => {
     const pricing = await render(<PS5PricingScreen navigation={navigation} route={{} as any} />);
     expect(pricing.getByLabelText('All Games Package artwork')).toBeTruthy();
-    expect(pricing.getByLabelText('GTA package artwork')).toBeTruthy();
+    expect(pricing.getByLabelText('GTA VI package artwork')).toBeTruthy();
     expect(pricing.getByLabelText('Racing Experience artwork')).toBeTruthy();
-    expect(pricing.getByText('Minimum age: 15 years.')).toBeTruthy();
+    expect(pricing.getByText('Minimum age: 15 years (15+ only).')).toBeTruthy();
     expect(pricing.queryByText('15 Minutes')).toBeNull();
+    await fireEvent.press(pricing.getByLabelText('I confirm that I am 15 years or older.'));
     await fireEvent.press(pricing.getByText(label));
     await fireEvent.press(pricing.getByText('Start Session'));
 
@@ -73,6 +74,7 @@ describe('PS5 packages', () => {
 
   it('switches back to All Games when its group controls are used', async () => {
     const screen = await render(<PS5PricingScreen navigation={navigation} route={{} as any} />);
+    await fireEvent.press(screen.getByLabelText('I confirm that I am 15 years or older.'));
     await fireEvent.press(screen.getByText('30 Minutes'));
     await fireEvent.press(screen.getByText('2P'));
     await fireEvent.press(screen.getByText('Start Session'));
@@ -83,13 +85,34 @@ describe('PS5 packages', () => {
 
   it('keeps GTA hourly pricing after switching from a racing session', async () => {
     const screen = await render(<PS5PricingScreen navigation={navigation} route={{} as any} />);
+    await fireEvent.press(screen.getByLabelText('I confirm that I am 15 years or older.'));
     await fireEvent.press(screen.getByText('30 Minutes'));
+    await fireEvent.press(screen.getByLabelText('I confirm that I am 18 years or older.'));
     await fireEvent.press(screen.getAllByText('3 Hours')[1]);
     await fireEvent.press(screen.getByText('Start Session'));
     expect(usePS5SessionStore.getState().selectedPackage).toMatchObject({
       packageType: 'GTA_V1', players: 1, durationMinutes: 180,
       originalPrice: 599, discountedPrice: 469,
     });
+  });
+
+  it('requires age confirmation before GTA VI or racing can be selected', async () => {
+    const screen = await render(<PS5PricingScreen navigation={navigation} route={{} as any} />);
+    expect(screen.getByText('Age restriction: 18+ only.')).toBeTruthy();
+    const gtaOption = screen.getByRole('button', { name: 'GTA VI, 1 Hour' });
+    const racingOption = screen.getByRole('button', { name: 'Racing Experience, 30 minutes' });
+    expect(gtaOption.props.accessibilityState.disabled).toBe(true);
+    expect(racingOption.props.accessibilityState.disabled).toBe(true);
+
+    await fireEvent.press(gtaOption);
+    await fireEvent.press(racingOption);
+    await fireEvent.press(screen.getByLabelText('I confirm that I am 18 years or older.'));
+    expect(screen.getByLabelText('I confirm that I am 18 years or older.').props.accessibilityState.checked).toBe(true);
+    expect(screen.getByRole('button', { name: 'GTA VI, 1 Hour' }).props.accessibilityState.disabled).toBe(false);
+    await fireEvent.press(screen.getByRole('button', { name: 'GTA VI, 1 Hour' }));
+    await fireEvent.press(screen.getByLabelText('I confirm that I am 18 years or older.'));
+    await fireEvent.press(screen.getByText('Start Session'));
+    expect(usePS5SessionStore.getState().selectedPackage).toMatchObject({ packageType: 'ALL_GAMES' });
   });
 
   it('offers a standalone 30-minute extension at Rs 75', async () => {

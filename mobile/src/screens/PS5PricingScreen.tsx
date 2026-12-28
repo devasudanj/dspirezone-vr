@@ -66,7 +66,7 @@ const RACING_PRICING: Record<RacingDuration, PricePoint> = {
 const PACKAGE_LABELS: Record<PS5PackageType, string> = {
   ALL_GAMES: 'All Games Package',
   ALL_GAMES_EXTENSION: 'All Games Extra Time',
-  GTA_V1: 'GTA V1 - Ultimate Edition',
+  GTA_V1: 'GTA VI - Ultimate Edition',
   RACING: 'Racing Experience',
 };
 
@@ -78,11 +78,15 @@ function PriceStrip({
   label,
   price,
   selected,
+  disabled,
+  accessibilityLabel,
   onPress,
 }: {
   label: string;
   price: PricePoint;
   selected?: boolean;
+  disabled?: boolean;
+  accessibilityLabel?: string;
   onPress?: () => void;
 }) {
   const content = (
@@ -101,11 +105,13 @@ function PriceStrip({
   if (onPress) {
     return (
       <TouchableOpacity
-        style={[styles.priceStrip, selected && styles.priceStripSelected]}
+        style={[styles.priceStrip, selected && styles.priceStripSelected, disabled && styles.disabledPriceStrip]}
         onPress={onPress}
+        disabled={disabled}
         activeOpacity={0.85}
         accessibilityRole="button"
-        accessibilityState={{ selected: !!selected }}
+        accessibilityLabel={accessibilityLabel}
+        accessibilityState={{ selected: !!selected, disabled: !!disabled }}
       >
         {content}
       </TouchableOpacity>
@@ -114,6 +120,32 @@ function PriceStrip({
 
   return (
     <View style={[styles.priceStrip, selected && styles.priceStripSelected]}>{content}</View>
+  );
+}
+
+function AgeConsentCheckbox({
+  label,
+  checked,
+  onToggle,
+}: {
+  label: string;
+  checked: boolean;
+  onToggle: () => void;
+}) {
+  return (
+    <TouchableOpacity
+      style={styles.ageConsent}
+      onPress={onToggle}
+      activeOpacity={0.8}
+      accessibilityRole="checkbox"
+      accessibilityLabel={label}
+      accessibilityState={{ checked }}
+    >
+      <View style={[styles.checkbox, checked && styles.checkboxChecked]}>
+        {checked && <Text style={styles.checkboxMark}>✓</Text>}
+      </View>
+      <Text style={styles.ageConsentText}>{label}</Text>
+    </TouchableOpacity>
   );
 }
 
@@ -148,6 +180,8 @@ export default function PS5PricingScreen(_props: PS5PricingProps) {
   const [selectedPackageType, setSelectedPackageType] = useState<PS5PackageType>('ALL_GAMES');
   const [racingDuration, setRacingDuration] = useState<RacingDuration>(30);
   const [extensionCount, setExtensionCount] = useState(1);
+  const [hasConfirmedGTAAge, setHasConfirmedGTAAge] = useState(false);
+  const [hasConfirmedRacingAge, setHasConfirmedRacingAge] = useState(false);
 
   const availableHours: HourOption[] = useMemo(() => {
     if (groupPlayers === 1) return SOLO_HOURS;
@@ -186,8 +220,8 @@ export default function PS5PricingScreen(_props: PS5PricingProps) {
           savings: 0,
         } : selectedPackageType === 'GTA_V1' ? {
           packageType: 'GTA_V1',
-          packageLabel: 'GTA V1 - Ultimate Edition',
-          gameName: 'GTA V1 - Ultimate Edition',
+          packageLabel: 'GTA VI - Ultimate Edition',
+          gameName: 'GTA VI - Ultimate Edition',
           players: 1,
           durationMinutes: effectiveHour * 60,
           originalPrice: selectedGTAPricing.original,
@@ -310,12 +344,22 @@ export default function PS5PricingScreen(_props: PS5PricingProps) {
 
       <View style={[styles.sectionCard, styles.gtaCard]}>
         <View style={styles.packageLayout}>
-          <Image source={require('../../assets/ps5-gta.jpg')} style={styles.packageImage} resizeMode="contain" accessibilityLabel="GTA package artwork" />
+          <Image source={require('../../assets/ps5-gta-vi.jpeg')} style={styles.packageImage} resizeMode="contain" accessibilityLabel="GTA VI package artwork" />
           <View style={styles.packageDetails}>
-            <Text style={styles.sectionTitle}>GTA V1 - Ultimate Edition Package</Text>
+            <Text style={styles.sectionTitle}>GTA VI - Ultimate Edition Package</Text>
             <Text style={styles.sectionSubtitle}>
-              Special GTA pricing with strike price, offer price, and total savings.
+              Special GTA VI pricing with strike price, offer price, and total savings.
             </Text>
+            <Text style={styles.noteText}>Age restriction: 18+ only.</Text>
+            <AgeConsentCheckbox
+              label="I confirm that I am 18 years or older."
+              checked={hasConfirmedGTAAge}
+              onToggle={() => {
+                const nextValue = !hasConfirmedGTAAge;
+                setHasConfirmedGTAAge(nextValue);
+                if (!nextValue && selectedPackageType === 'GTA_V1') setSelectedPackageType('ALL_GAMES');
+              }}
+            />
 
             <View style={styles.listRows}>
               {SOLO_HOURS.map((hour) => (
@@ -323,6 +367,8 @@ export default function PS5PricingScreen(_props: PS5PricingProps) {
                   key={hour}
                   label={`${hour} Hour${hour > 1 ? 's' : ''}`}
                   price={GTA_SPECIAL_PRICING[hour]}
+                  accessibilityLabel={`GTA VI, ${hour} Hour${hour > 1 ? 's' : ''}`}
+                  disabled={!hasConfirmedGTAAge}
                   selected={selectedPackageType === 'GTA_V1' && effectiveHour === hour}
                   onPress={() => {
                     setSelectedPackageType('GTA_V1');
@@ -342,13 +388,24 @@ export default function PS5PricingScreen(_props: PS5PricingProps) {
           <View style={styles.packageDetails}>
             <Text style={styles.sectionTitle}>Racing Experience</Text>
             <Text style={styles.sectionSubtitle}>Choose your racing session duration.</Text>
-            <Text style={styles.noteText}>Minimum age: 15 years.</Text>
+            <Text style={styles.noteText}>Minimum age: 15 years (15+ only).</Text>
+            <AgeConsentCheckbox
+              label="I confirm that I am 15 years or older."
+              checked={hasConfirmedRacingAge}
+              onToggle={() => {
+                const nextValue = !hasConfirmedRacingAge;
+                setHasConfirmedRacingAge(nextValue);
+                if (!nextValue && selectedPackageType === 'RACING') setSelectedPackageType('ALL_GAMES');
+              }}
+            />
             <View style={styles.listRows}>
               {([30, 60] as RacingDuration[]).map((minutes) => (
                 <PriceStrip
                   key={minutes}
                   label={minutes === 60 ? '1 Hour (60 Minutes)' : '30 Minutes'}
                   price={RACING_PRICING[minutes]}
+                  accessibilityLabel={`Racing Experience, ${minutes} minutes`}
+                  disabled={!hasConfirmedRacingAge}
                   selected={selectedPackageType === 'RACING' && racingDuration === minutes}
                   onPress={() => {
                     setSelectedPackageType('RACING');
@@ -492,6 +549,38 @@ const styles = StyleSheet.create({
     fontSize: Typography.xs,
     marginTop: 2,
   },
+  ageConsent: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 10,
+    paddingVertical: 4,
+  },
+  checkbox: {
+    width: 22,
+    height: 22,
+    borderWidth: 1,
+    borderColor: Colors.textSecondary,
+    borderRadius: 5,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginTop: 1,
+  },
+  checkboxChecked: {
+    backgroundColor: Colors.primary,
+    borderColor: Colors.primary,
+  },
+  checkboxMark: {
+    color: Colors.textOnPrimary,
+    fontSize: 16,
+    fontWeight: Typography.bold,
+    lineHeight: 18,
+  },
+  ageConsentText: {
+    color: Colors.textSecondary,
+    fontSize: Typography.sm,
+    lineHeight: 20,
+    flex: 1,
+  },
   listRows: {
     gap: 8,
     marginTop: 4,
@@ -507,6 +596,9 @@ const styles = StyleSheet.create({
   priceStripSelected: {
     borderColor: Colors.accent,
     borderWidth: 1.5,
+  },
+  disabledPriceStrip: {
+    opacity: 0.45,
   },
   priceLabel: {
     color: Colors.textPrimary,
