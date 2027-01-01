@@ -17,6 +17,7 @@ import Typography from '../theme/typography';
 import type { PS5SessionContactProps } from '../navigation/types';
 import { usePS5SessionStore } from '../store/ps5SessionStore';
 import { formatPS5Duration } from '../utils/ps5Duration';
+import { addGst, GST_PERCENT } from '../utils/pricing';
 
 export default function PS5SessionContactScreen({ navigation }: PS5SessionContactProps) {
   const selectedPackage = usePS5SessionStore((s) => s.selectedPackage);
@@ -96,6 +97,12 @@ export default function PS5SessionContactScreen({ navigation }: PS5SessionContac
               {selectedPackage.players} player{selectedPackage.players > 1 ? 's' : ''} • {formatPS5Duration(selectedPackage.durationMinutes)}
             </Text>
             <Text style={styles.summaryMeta}>Offer Price: Rs {selectedPackage.discountedPrice}</Text>
+            <Text style={styles.summaryMeta}>
+              GST ({GST_PERCENT}%): Rs {addGst(selectedPackage.discountedPrice) - selectedPackage.discountedPrice}
+            </Text>
+            <Text style={styles.summaryTotal}>
+              Total incl. GST: Rs {addGst(selectedPackage.discountedPrice)}
+            </Text>
           </View>
         </View>
       </ScrollView>
@@ -182,6 +189,12 @@ const styles = StyleSheet.create({
   summaryMeta: {
     color: Colors.textSecondary,
     fontSize: Typography.sm,
+    marginTop: 2,
+  },
+  summaryTotal: {
+    color: Colors.textPrimary,
+    fontSize: Typography.sm,
+    fontWeight: Typography.bold,
     marginTop: 2,
   },
   footer: {

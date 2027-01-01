@@ -32,6 +32,12 @@ describe('PS5 packages', () => {
     expect(pricing.getByLabelText('GTA VI package artwork')).toBeTruthy();
     expect(pricing.getByLabelText('Racing Experience artwork')).toBeTruthy();
     expect(pricing.getByText('Minimum age: 15 years (15+ only).')).toBeTruthy();
+    expect(pricing.getByText('GST (18%): Rs 30')).toBeTruthy();
+    expect(pricing.getByText('Total incl. GST: Rs 199')).toBeTruthy();
+    expect(pricing.getByText('GST (18%): Rs 39')).toBeTruthy();
+    expect(pricing.getByText('Total incl. GST: Rs 258')).toBeTruthy();
+    expect(pricing.getByText('GST (18%): Rs 27')).toBeTruthy();
+    expect(pricing.getByText('Total incl. GST: Rs 177')).toBeTruthy();
     expect(pricing.queryByText('15 Minutes')).toBeNull();
     await fireEvent.press(pricing.getByLabelText('I confirm that I am 15 years or older.'));
     await fireEvent.press(pricing.getByText(label));
@@ -51,6 +57,8 @@ describe('PS5 packages', () => {
     const contact = await render(<PS5SessionContactScreen navigation={navigation} route={{} as any} />);
     expect(contact.getByText(`1 player • ${duration}`)).toBeTruthy();
     expect(contact.getByText(`Offer Price: Rs ${discounted}`)).toBeTruthy();
+    expect(contact.getByText(`GST (18%): Rs ${Math.round(discounted * 1.18) - discounted}`)).toBeTruthy();
+    expect(contact.getByText(`Total incl. GST: Rs ${Math.round(discounted * 1.18)}`)).toBeTruthy();
     await fireEvent.changeText(contact.getByPlaceholderText('Enter your name'), 'Test Player');
     await fireEvent.changeText(contact.getByPlaceholderText('e.g. 9876543210'), '9876543210');
     await fireEvent.press(contact.getByText('Continue'));
@@ -65,7 +73,7 @@ describe('PS5 packages', () => {
       selected_game: 'Racing Experience',
       selected_session_time: String(minutes),
       original_game_price: original,
-      final_price_incl_gst: discounted,
+      final_price_incl_gst: Math.round(discounted * 1.18),
     }), expect.any(Object));
     expect(printSessionSlip).toHaveBeenCalledWith(expect.stringContaining(duration));
     expect(printSessionSlip).toHaveBeenCalledWith(expect.stringContaining(`Rs ${original}`));
@@ -156,10 +164,12 @@ describe('PS5 packages', () => {
     await waitFor(() => expect(printSessionSlip).toHaveBeenCalled());
     expect(axios.post).toHaveBeenCalledWith(expect.any(String), expect.objectContaining({
       selected_game: 'PS5 All Games Extra Time', selected_session_time: '60',
-      original_game_price: 150, final_price_incl_gst: 150, discount_pct: 0,
+      original_game_price: 150, final_price_incl_gst: 177, discount_pct: 0,
     }), expect.any(Object));
     expect(printSessionSlip).toHaveBeenCalledWith(expect.stringContaining('All Games Extra Time'));
     expect(printSessionSlip).toHaveBeenCalledWith(expect.stringContaining('Rs 150'));
+    expect(printSessionSlip).toHaveBeenCalledWith(expect.stringContaining('GST (18%)'));
+    expect(printSessionSlip).toHaveBeenCalledWith(expect.stringContaining('Rs 177'));
     expect(printSessionSlip).not.toHaveBeenCalledWith(expect.stringContaining('Strike Price'));
   });
 });

@@ -12,6 +12,7 @@ import Colors from '../theme/colors';
 import Typography from '../theme/typography';
 import type { PS5PricingProps } from '../navigation/types';
 import { usePS5SessionStore, type PS5PackageSelection, type PS5PackageType } from '../store/ps5SessionStore';
+import { addGst, GST_PERCENT } from '../utils/pricing';
 
 type HourOption = 1 | 2 | 3 | 5;
 type GroupOption = 1 | 2 | 3 | 4;
@@ -74,6 +75,17 @@ function formatRs(value: number): string {
   return `Rs ${value.toLocaleString('en-IN')}`;
 }
 
+function PriceBreakdown({ offerPrice }: { offerPrice: number }) {
+  const total = addGst(offerPrice);
+
+  return (
+    <View style={styles.priceBreakdown}>
+      <Text style={styles.taxLine}>GST ({GST_PERCENT}%): {formatRs(total - offerPrice)}</Text>
+      <Text style={styles.totalLine}>Total incl. GST: {formatRs(total)}</Text>
+    </View>
+  );
+}
+
 function PriceStrip({
   label,
   price,
@@ -99,6 +111,7 @@ function PriceStrip({
           <Text style={styles.saveText}>SAVE {formatRs(price.save)}</Text>
         </View>
       </View>
+      <PriceBreakdown offerPrice={price.discounted} />
     </>
   );
 
@@ -339,6 +352,7 @@ export default function PS5PricingScreen(_props: PS5PricingProps) {
         >
           <Text style={styles.priceLabel}>Select extra time: {extensionCount * EXTENSION_MINUTES} minutes</Text>
           <Text style={styles.newPrice}>{formatRs(extensionCount * EXTENSION_PRICE)}</Text>
+          <PriceBreakdown offerPrice={extensionCount * EXTENSION_PRICE} />
         </TouchableOpacity>
       </View>
 
@@ -610,6 +624,18 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 10,
     flexWrap: 'wrap',
+  },
+  priceBreakdown: {
+    gap: 3,
+  },
+  taxLine: {
+    color: Colors.textSecondary,
+    fontSize: Typography.sm,
+  },
+  totalLine: {
+    color: Colors.textPrimary,
+    fontSize: Typography.sm,
+    fontWeight: Typography.bold,
   },
   oldPrice: {
     color: Colors.textMuted,
